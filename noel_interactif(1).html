@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joyeux Noël ✨</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020713;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{background:radial-gradient(ellipse at 50% 75%,#102b36 0,#061321 42%,#020713 78%)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:28px 18px 24px;pointer-events:none;text-align:center}
+h1{font-family:Georgia,serif;font-weight:400;letter-spacing:.12em;font-size:clamp(25px,5vw,46px);margin:8px 0 4px;text-shadow:0 0 18px #e9c76c}
+.sub{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#c5d9dd}
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+button{border:1px solid #d9c47b88;background:#0b1a24cc;color:#fff;border-radius:999px;padding:11px 17px;font-size:13px;backdrop-filter:blur(8px);cursor:pointer}
+button:hover{background:#263b42}
+.hint{font-size:12px;color:#a9c2c8;margin-top:12px}
+.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:#132a32e8;border:1px solid #d9c47b88;padding:12px 18px;border-radius:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;font-size:14px}
+.toast.show{opacity:1}
+@media(max-height:620px){.ui{padding:12px}.hint{display:none}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="ui">
+  <div><h1>Joyeux Noël</h1><div class="sub">Que la magie illumine ta soirée</div></div>
+  <div><div class="controls">
+    <button id="twinkle">✨ Faire briller</button>
+    <button id="snow">❄️ Neige : activée</button>
+    <button id="music">♫ Ambiance : activée</button>
+  </div><div class="hint">Touche les cadeaux pour découvrir un message.</div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let w,h,dpr,particles=[],snow=[],gifts=[],sparkle=1,snowOn=true,audioOn=false,audioCtx=null,osc=[];
+const messages=["Un Noël rempli de joie et de beaux souvenirs !","Que la paix et la bonne humeur soient au rendez-vous.","N'oublie pas : le plus beau cadeau, c'est le partage.","Joyeuses fêtes à toi et à ceux que tu aimes !"];
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);build()}
+function build(){
+ particles=[];snow=[];gifts=[];
+ const cx=w/2,base=h*.81,top=h*.17, count=2600;
+ for(let i=0;i<count;i++){
+  const t=Math.random(),y=top+t*(base-top),r=(y-top)/(base-top),max=(w<600?Math.min(w*.37,155):Math.min(w*.23,235))*r;
+  const a=Math.random()*Math.PI*2,rad=Math.sqrt(Math.random())*max;
+  particles.push({x:cx+Math.cos(a)*rad,y:y+(Math.random()-.5)*9,z:Math.random(),s:.45+Math.random()*1.7,phase:Math.random()*6.28,hue:Math.random()});
+ }
+ for(let i=0;i<145;i++)snow.push({x:Math.random()*w,y:Math.random()*h,r:.5+Math.random()*2.1,v:.35+Math.random()*1.2,dr:(Math.random()-.5)*.6});
+ for(let i=0;i<5;i++){let x=cx+(i-2)*Math.min(54,w*.12);gifts.push({x,y:base+9+(i%2)*5,size:Math.min(34,w*.075),color:['#b52232','#d7ae45','#176b55','#9a4b91','#d7e1e1'][i]})}
+}
+function treeStar(x,y,outer){ctx.save();ctx.translate(x,y);ctx.shadowBlur=25;ctx.shadowColor='#ffe58a';ctx.fillStyle='#fff2a8';ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?outer*.42:outer;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore()}
+function draw(t){
+ ctx.clearRect(0,0,w,h);
+ // distant stars
+ for(let i=0;i<75;i++){let x=(i*137.5)%w,y=(i*83.7)%h*.72;ctx.fillStyle=`rgba(210,235,255,${.2+.5*Math.abs(Math.sin(t*.001+i))})`;ctx.fillRect(x,y,1,1)}
+ const cx=w/2,top=h*.17,base=h*.81;
+ // soft ground glow
+ let grd=ctx.createRadialGradient(cx,base,5,cx,base,Math.min(w*.48,300));grd.addColorStop(0,'#2d655655');grd.addColorStop(1,'#102b3600');ctx.fillStyle=grd;ctx.fillRect(0,base-35,w,h-base+50);
+ for(const p of particles){
+  let pulse=.45+.55*(.5+.5*Math.sin(t*.0025+p.phase))*sparkle;
+  let col=p.hue<.08?'255,190,70':p.hue<.16?'235,55,67':'75,226,158';
+  ctx.fillStyle=`rgba(${col},${.3+pulse*.7})`;ctx.shadowBlur= p.hue<.16?8:3;ctx.shadowColor=`rgb(${col})`;
+  let sway=Math.sin(t*.0007+p.phase)*2;
+  ctx.beginPath();ctx.arc(p.x+sway,p.y,p.s*(.7+pulse*.5),0,Math.PI*2);ctx.fill();
+ }
+ ctx.shadowBlur=0;
+ // garlands
+ for(let j=0;j<5;j++){let yy=top+(base-top)*(.18+j*.15),r=(yy-top)/(base-top),ww=Math.min(w*.37,235)*r;ctx.strokeStyle='rgba(246,202,95,.22)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx-ww,yy);ctx.quadraticCurveTo(cx,yy+26*r,cx+ww,yy);ctx.stroke()}
+ treeStar(cx,top-4,Math.min(19,w*.045));
+ // gifts
+ gifts.forEach((g,i)=>{ctx.save();ctx.translate(g.x,g.y);ctx.fillStyle=g.color;ctx.shadowBlur=12;ctx.shadowColor=g.color;ctx.fillRect(-g.size/2,-g.size*.34,g.size,g.size*.68);ctx.fillStyle='#f4d783';ctx.fillRect(-3,-g.size*.34,6,g.size*.68);ctx.fillRect(-g.size/2,-3,g.size,6);ctx.strokeStyle='#f4d783';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(-4,-g.size*.4,5,3,-.4,0,Math.PI*2);ctx.ellipse(4,-g.size*.4,5,3,.4,0,Math.PI*2);ctx.stroke();ctx.restore()});
+ if(snowOn){ctx.fillStyle='rgba(235,247,255,.8)';snow.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.28);ctx.fill();s.y+=s.v;s.x+=s.dr+Math.sin(t*.001+s.y)*.25;if(s.y>h+5){s.y=-5;s.x=Math.random()*w}})}
+ requestAnimationFrame(draw)
+}
+function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600)}
+canvas.addEventListener('pointerdown',e=>{let g=gifts.find(g=>Math.abs(e.clientX-g.x)<g.size&&Math.abs(e.clientY-g.y)<g.size);if(g)toast(messages[Math.floor(Math.random()*messages.length)]);else{sparkle=1.8;setTimeout(()=>sparkle=1,900)}});
+document.getElementById('twinkle').onclick=()=>{sparkle=2;toast('Que la magie de Noël brille !');setTimeout(()=>sparkle=1,1400)};
+document.getElementById('snow').onclick=e=>{snowOn=!snowOn;e.currentTarget.textContent='❄️ Neige : '+(snowOn?'activée':'désactivée')};
+function toggleMusic(){
+ if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();let master=audioCtx.createGain();master.gain.value=.035;master.connect(audioCtx.destination);[261.63,329.63,392,523.25].forEach((f,i)=>{let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=f;g.gain.value=i===0?.24:.12;o.connect(g);g.connect(master);o.start();osc.push(o)})}
+ if(audioCtx.state==='suspended')audioCtx.resume();
+ audioOn=!audioOn;osc.forEach(o=>{});document.getElementById('music').textContent='♫ Ambiance : '+(audioOn?'activée':'coupée');
+ // The gentle generated tones are controlled by the master gain.
+ audioCtx.destination;toast(audioOn?'Petite ambiance musicale activée':'Ambiance coupée');
+}
+document.getElementById('music').onclick=()=>{if(!audioCtx){toggleMusic();return}audioOn=!audioOn;document.getElementById('music').textContent='♫ Ambiance : '+(audioOn?'activée':'coupée');toast(audioOn?'Ambiance activée':'Ambiance coupée')};
+resize();addEventListener('resize',resize);requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
